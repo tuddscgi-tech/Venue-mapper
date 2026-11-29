@@ -1,0 +1,49 @@
+{
+  "schema_version": "proposal-1",
+  "description": "Proposed package structure; not used by baseline export.",
+  "venue": {
+    "id": "venue-id",
+    "name": "Venue name",
+    "image": {
+      "width_px": 0,
+      "height_px": 0,
+      "file": "optional"
+    }
+  },
+  "depth": {
+    "zones": [
+      {
+        "id": "depth-zone-id",
+        "polygon_px": "coordinate array",
+        "depth_ft": 0
+      }
+    ],
+    "transitions": [
+      {
+        "id": "transition-id",
+        "zone_a": "id",
+        "zone_b": "id",
+        "width": "to be decided",
+        "method": "linear",
+        "preserve_sharp_edge": false
+      }
+    ],
+    "surface": "derived spatial depth surface"
+  },
+  "pegs": [
+    {
+      "id": "peg-id",
+      "name": "Peg name",
+      "position_px": [
+        0,
+        0
+      ],
+      "casting_direction_deg": 0,
+      "sector_polygon_px": [],
+      "casting_limit_ft": 0
+    }
+  ],
+  "features": [],
+  "fishStocks": [],
+  "validation": []
+}

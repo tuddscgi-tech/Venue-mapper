@@ -1,0 +1,17 @@
+Fishing Venue Mapper — installable PWA starter
+
+This is a Progressive Web App package. To install it on an iPhone, it must be hosted on HTTPS (or localhost). Opening index.html as a local file will not install it.
+
+Suggested deployment (GitHub Pages):
+1. Create/sign into GitHub and create a new repository named fishing-venue-mapper.
+2. Upload all files in this folder to the repository root.
+3. In repository Settings > Pages, choose Deploy from a branch, select main and /(root), Save.
+4. Wait for GitHub Pages to publish the HTTPS site.
+5. Open the published site in Safari on your iPhone.
+6. Tap Share > Add to Home Screen. If available, select Open as Web App, then Add.
+
+The editor is built for mobile responsive use. Open Fish Stocks below the photo mapper to record current estimates, optional size bands in kg, and separate stocking events. Save records in their editors before saving or exporting the venue.
+
+Venue JSON exports include mapping and fish stock records. Use Save project to also include the background photo, and Load project to reopen the file. Older project files without fish stock records open with an empty Fish Stocks section.
+
+Consolidated development baseline: Environment layers (surface and overhead), mapping toolbar, vertex editing, zoom/pan, snapping to vertices and edges, depth input/display in feet. Fish-stock weight fields are still awaiting a properly implemented lb/oz/dr conversion in the next build.

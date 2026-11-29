@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fishing Venue Mapper</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#17212b;background:#eef2f5}
+*{box-sizing:border-box}body{margin:0}header{padding:12px 16px;background:#173b50;color:white;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}header small{opacity:.8}.layout{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:calc(100vh - 60px)}
+aside{padding:14px;background:white;border-right:1px solid #d6dee5;overflow:auto}main{padding:14px;min-width:0}
+fieldset{border:1px solid #d6dee5;border-radius:10px;padding:10px;margin:0 0 12px}legend{font-weight:700;padding:0 5px}label{display:block;font-size:13px;margin:7px 0 3px}input,select,button{font:inherit}input[type=text],input[type=number],select{width:100%;padding:8px;border:1px solid #bbc8d3;border-radius:7px}input[type=file]{width:100%}input[type=range]{width:100%}
+button{border:0;border-radius:8px;padding:9px 11px;background:#1e607e;color:white;cursor:pointer;margin:3px 2px}button.secondary{background:#e6edf2;color:#183547}button.danger{background:#a73737}button:disabled{opacity:.45;cursor:default}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tools button{margin:0}.tools button.active{background:#d27b21;color:white}
+#mapWrap{position:relative;overflow:auto;background:#263b48;border-radius:12px;min-height:60vh;display:flex;align-items:flex-start;justify-content:flex-start}
+#mapCanvas{display:block;touch-action:none;cursor:crosshair;max-width:none;height:auto;flex:0 0 auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.map-action-toolbar{position:sticky;bottom:0;z-index:5;background:#eef2f5;padding:6px;border-radius:10px;border:1px solid #cbd6de;box-shadow:0 2px 8px #0002}.map-action-toolbar #finishPoly{background:#167344;font-weight:700}.status{font-size:13px;color:#465765;padding:6px 2px}.row{display:flex;gap:5px;flex-wrap:wrap}.row button{flex:1}.hint{font-size:12px;color:#596b78;line-height:1.45}.featurelist{font-size:13px;max-height:180px;overflow:auto}.featurelist button{display:block;width:100%;text-align:left;background:#f0f4f7;color:#203747;margin:3px 0}.featurelist button.selected{outline:2px solid #1e607e}.pill{display:inline-block;background:#e3eef4;padding:2px 6px;border-radius:12px;font-size:11px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid #d6dee5}main{padding:8px}#mapWrap{min-height:38vh;max-height:65vh}#mapCanvas{height:auto}header .row button{font-size:12px;padding:8px}fieldset{margin-bottom:10px}button{min-height:44px}}
+</style><link rel="stylesheet" href="fish-stocks.css"><style>.weight-entry{margin:6px 0}.weight-parts{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.weight-parts label{margin:2px 0}.weight-parts input{padding:6px}.stocks-weights{display:block}</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#173b50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icon-192.png"><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script></head>
+<body>
+<header><div><h1>Fishing Venue Mapper</h1><small>Map surface, overhead cover, depth, bottom, weed, habitat and obstacles over a peg photograph.</small></div><div class="row"><button id="exportBtn">Export venue JSON</button><button id="saveBtn" class="secondary">Save project</button><button id="loadBtn" class="secondary">Load project</button></div></header>
+<div class="layout"><aside>
+<fieldset><legend>1 · Background photo</legend><input type="file" id="photoInput" accept="image/*"><div class="row"><button id="applyPhotoBtn">Refresh / Load Photo into Viewer</button></div><label>Venue / peg name</label><input id="venueName" type="text" value="My fishing peg"><div class="hint">Use a photograph from the player's fishing position. Map coordinates are stored relative to the image.</div></fieldset>
+<fieldset><legend>2 · Drawing tool</legend><div class="tools" id="tools">
+<button data-tool="surface" class="active">Surface (water / land)</button><button data-tool="canopy">Overhead / canopy</button><button data-tool="depth">Depth zone</button><button data-tool="bottom">Bottom</button>
+<button data-tool="weed">Weed</button><button data-tool="habitat">Habitat</button>
+<button data-tool="obstacle">Obstacle</button><button data-tool="erase">Erase</button>
+</div>
+<label>Feature subtype</label><select id="subtype"></select>
+<label>Value / intensity</label><input type="range" min="0" max="100" value="50" id="intensity"><div id="intensityLabel">50</div>
+<label>Depth (ft) – zone / feature</label><input type="number" id="depth" value="4.92" min="0" max="65.62" step="0.01">
+<label>Depth range max (ft) – optional</label><input type="number" id="depthMax" value="0" min="0" max="65.62" step="0.01"><label>Weed height (ft) – weed polygons only</label><input type="number" id="weedHeight" value="1" min="0" max="65.62" step="0.1"><div class="hint">Weed height is measured upward from the lakebed. Its bottom depth is inherited spatially from the depth map beneath the weed polygon.</div>
+<label>Feature label</label><input id="featureLabel" type="text" placeholder="Optional label">
+<div class="hint">Tap/click to place polygon vertices. Use the mapping toolbar beneath the photograph to finish or undo points.</div></fieldset>
+<fieldset><legend>3 · Layers</legend><label><input type="checkbox" id="showSurface" checked> Surface (water / land)</label><label><input type="checkbox" id="showCanopy" checked> Overhead / canopy</label><label><input type="checkbox" id="showDepth" checked> Depth zones</label><label><input type="checkbox" id="showBottom" checked> Bottom composition</label><label><input type="checkbox" id="showWeed" checked> Weed</label><label><input type="checkbox" id="showHabitat" checked> Habitat</label><label><input type="checkbox" id="showObstacle" checked> Obstacles</label><label><input type="checkbox" id="showLabels" checked> Labels</label><label><input type="checkbox" id="showOverlay" checked> Overlay colours</label></fieldset>
+<fieldset><legend>Depth visualisation</legend><label><input type="checkbox" id="depthColour" checked> Depth colour overlay</label><label>Transition width (ft)</label><input type="number" id="gradientWidth" value="1" min="0" step="0.1"><div class="hint">Stored as a gradient-transition parameter for future spatial interpolation. Current map display colours mapped depth zones by depth.</div></fieldset>
+<fieldset><legend>Pegs at this venue</legend><label>Peg name</label><input id="pegName" value="Peg 1"><label>Location X (photo px)</label><input id="pegX" type="number" value="0"><label>Location Y (photo px)</label><input id="pegY" type="number" value="0"><label>Fishing direction (degrees)</label><input id="pegDirection" type="number" value="0" min="0" max="360"><label>Maximum casting distance (ft)</label><input id="pegCast" type="number" value="100" min="0"><button id="addPeg" type="button">Add / update peg</button><div id="pegList" class="featurelist">No pegs saved.</div><div class="hint">Peg records are venue-linked and exported separately from the mapped features.</div></fieldset>
+<fieldset><legend>4 · Features saved</legend><div id="featureList" class="featurelist">No features yet.</div><div class="row"><button id="deleteSelected" class="danger">Delete selected</button><button id="clearAll" class="danger">Clear all</button></div></fieldset>
+<fieldset><legend>Quick guide</legend><div class="hint">1. Upload photo.<br>2. Map surface and canopy, then other layers.<br>3. Select tool and subtype.<br>3. Draw polygons by tapping/clicking image.<br>4. Finish polygon.<br>5. Export JSON to use later in the game.</div></fieldset>
+</aside><main>
+<div class="status" id="status">Upload a photograph to begin. Draw polygons over the image to map features.</div>
+<div class="row" id="zoomControls" style="align-items:center;padding:6px 0"><button id="zoomOut" class="secondary" type="button">−</button><label style="margin:0;flex:1">Zoom <input id="zoomSlider" type="range" min="1" max="4" step="0.1" value="1"></label><button id="zoomIn" class="secondary" type="button">+</button><button id="resetZoom" class="secondary" type="button">Reset</button><button id="panToggle" class="secondary" type="button">Pan mode: Off</button></div><div class="row" id="editControls" style="padding:4px 0"><button id="undoAction" class="secondary" type="button">↶ Undo</button><button id="redoAction" class="secondary" type="button">↷ Redo</button><button id="vertexToggle" class="secondary" type="button">Edit vertices: Off</button><button id="snapToggle" class="secondary" type="button">Snap: On</button></div><div id="mapWrap"><canvas id="mapCanvas" width="900" height="600"></canvas></div>
+<div class="row map-action-toolbar" id="mapActionToolbar"><button id="finishPoly">✓ Finish polygon</button><button id="undoPoint" class="secondary">↶ Undo point</button><button id="cancelDrawing" class="danger" type="button">Cancel drawing</button></div>
+<div class="hint" style="padding-top:8px">Map editor only: the colour overlay is for authoring and will not be shown to players unless the game deliberately uses it.</div>
+<details id="fishStocks" class="stocks">
+  <summary class="stocks-heading">
+    <span class="stocks-title">Fish Stocks</span>
+    <span id="stockSummary" class="stocks-count"></span>
+  </summary>
+  <div class="stocks-body">
+    <section aria-labelledby="currentStocksTitle" class="stocks-section">
+      <div class="stocks-toolbar">
+        <h2 id="currentStocksTitle">Current stock estimates</h2>
+        <button id="addSpecies" type="button">Add species</button>
+      </div>
+      <p class="hint">Record which fish are present in this venue or peg and how many you think are there.</p>
+      <form id="speciesEditor" class="stocks-editor" hidden>
+        <h3 tabindex="-1"></h3>
+        <div class="stocks-fields">
+          <div data-species-picker></div>
+          <label>Estimated population<input name="populationEstimate" type="number" inputmode="numeric" min="0" max="9007199254740991" step="1" required></label>
+          <label>Population estimate confidence<select name="confidence"><option>Confirmed</option><option selected>Estimated</option><option>Speculative</option></select></label>
+        </div>
+        <div class="stocks-fields stocks-weights">
+          <div class="weight-entry"><strong>Minimum known weight</strong><div class="weight-parts"><label>lb<input name="minWeightLb" type="number" inputmode="numeric" min="0" step="1"></label><label>oz<input name="minWeightOz" type="number" inputmode="numeric" min="0" max="15" step="1"></label><label>dr<input name="minWeightDr" type="number" inputmode="numeric" min="0" max="15" step="1"></label></div></div>
+          <div class="weight-entry"><strong>Maximum known weight</strong><div class="weight-parts"><label>lb<input name="maxWeightLb" type="number" inputmode="numeric" min="0" step="1"></label><label>oz<input name="maxWeightOz" type="number" inputmode="numeric" min="0" max="15" step="1"></label><label>dr<input name="maxWeightDr" type="number" inputmode="numeric" min="0" max="15" step="1"></label></div></div>
+          <div class="weight-entry"><strong>Average weight</strong><div class="weight-parts"><label>lb<input name="averageWeightLb" type="number" inputmode="numeric" min="0" step="1"></label><label>oz<input name="averageWeightOz" type="number" inputmode="numeric" min="0" max="15" step="1"></label><label>dr<input name="averageWeightDr" type="number" inputmode="numeric" min="0" max="15" step="1"></label></div></div>
+        </div>
+        <p class="hint">Weights are optional.</p>
+        <details class="stocks-distribution">
+          <summary>Size distribution <span class="hint">· optional</span></summary>
+          <p class="hint">Name each weight band in lb/oz/dr and enter its estimated fish count. You can edit any band, including the suggested carp bands.</p>
+          <div id="weightBands"></div>
+          <div class="stocks-actions">
+            <button id="addWeightBand" class="secondary" type="button">Add weight band</button>
+            <button id="addCarpBands" class="secondary" type="button">Use suggested carp bands</button>
+          </div>
+          <p id="bandSummary" class="hint" aria-live="polite"></p>
+        </details>
+        <label>Notes (optional)<textarea name="notes" rows="2"></textarea></label>
+        <p class="stocks-error" role="alert"></p>
+        <div class="stocks-actions">
+          <button type="submit">Save species</button>
+          <button class="secondary" data-cancel type="button">Cancel</button>
+        </div>
+      </form>
+      <div id="speciesRecords" class="stocks-list"></div>
+    </section>
+    <section aria-labelledby="stockingHistoryTitle" class="stocks-section stocks-history">
+      <div class="stocks-toolbar">
+        <h2 id="stockingHistoryTitle">Stocking History</h2>
+        <button id="addStockingEvent" type="button">Add stocking event</button>
+      </div>
+      <p class="hint">Most recent events first. Stocking records do not change current population estimates.</p>
+      <form id="stockingEditor" class="stocks-editor" hidden>
+        <h3 tabindex="-1"></h3>
+        <div class="stocks-fields">
+          <label>Stocking date<input name="date" type="date" min="0001-01-01" max="9999-12-31" required></label>
+          <div data-species-picker></div>
+          <label>Number stocked<input name="quantity" type="number" inputmode="numeric" min="0" max="9007199254740991" step="1" required></label>
+        </div>
+        <div class="stocks-fields">
+          <div class="weight-entry"><strong>Average weight at stocking (optional)</strong><div class="weight-parts"><label>lb<input name="averageWeightLb" type="number" inputmode="numeric" min="0" step="1"></label><label>oz<input name="averageWeightOz" type="number" inputmode="numeric" min="0" max="15" step="1"></label><label>dr<input name="averageWeightDr" type="number" inputmode="numeric" min="0" max="15" step="1"></label></div></div>
+          <label>Source (optional)<input name="source" type="text"></label>
+        </div>
+        <label>Notes (optional)<textarea name="notes" rows="2"></textarea></label>
+        <p class="stocks-error" role="alert"></p>
+        <div class="stocks-actions">
+          <button type="submit">Save stocking event</button>
+          <button class="secondary" data-cancel type="button">Cancel</button>
+        </div>
+      </form>
+      <div id="stockingEvents" class="stocks-list"></div>
+    </section>
+    <p id="stocksFeedback" class="hint" role="status"></p>
+  </div>
+</details>
+<template id="speciesPickerTemplate">
+  <label>Species<select name="speciesChoice" required></select></label>
+  <label hidden>Custom species name<input name="customSpecies" type="text"></label>
+</template>
+<template id="weightBandTemplate">
+  <div class="stocks-band">
+    <label>Weight band<input name="bandLabel" type="text" placeholder="e.g. 2 lb 8 oz – 5 lb" required></label>
+    <label>Estimated fish<input name="bandPopulation" type="number" inputmode="numeric" min="0" max="9007199254740991" step="1" required></label>
+    <button class="secondary" type="button">Remove band</button>
+  </div>
+</template>
+</main></div>
+<script src="fish-stocks.js"></script>
+<script>
+const canvas=document.getElementById('mapCanvas'),ctx=canvas.getContext('2d'),wrap=document.getElementById('mapWrap');
+const fishStocks=createFishStocks(document.getElementById('fishStocks'));
+let img=null,pendingPhoto=null,tool='surface',points=[],features=[],selected=null,scale=1,zoom=1,panMode=false,panStart=null,baseDisplayWidth=900,vertexMode=false,vertexDrag=null,snapEnabled=true,history=[],future=[],pegs=[];
+const colors={surface:'#168bb5',canopy:'#56833b',depth:'#2980d9',bottom:'#a97948',weed:'#2c9b55',habitat:'#a24dc2',obstacle:'#e74c3c'};
+const subtypeOptions={
+ surface:['Water','Bank / land','Trees','Bushes','Reeds','Shallow margin'],
+ canopy:['Tree canopy','Overhanging branches','Low branches','Dense foliage'],
+ depth:['Depth zone','Shelf','Drop-off','Deep basin','Hump','Channel'],
+ bottom:['Silt','Mud','Gravel','Sand','Clay','Mixed bottom'],
+ weed:['Sparse weed','Moderate weed','Dense weed','Emergent weed','Lily pads'],
+ habitat:['Margin','Open water','Feeding area','Spawning area','Holding area','Predator zone'],
+ obstacle:['Snag','Branch','Rock','Reeds','Other obstacle'],
+ erase:['Erase feature']
+};
+const subtype=document.getElementById('subtype');
+function updateSubtypes(){subtype.innerHTML=(subtypeOptions[tool]||[]).map(x=>`<option>${x}</option>`).join('')}
+updateSubtypes();updateHistoryButtons();
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b));points=[];updateSubtypes();setStatus('Tool: '+tool+'. Draw polygon points on the photo.')});
+document.getElementById('intensity').oninput=e=>document.getElementById('intensityLabel').textContent=e.target.value;
+function setStatus(s){document.getElementById('status').textContent=s}
+function snapshot(){return JSON.stringify({features,points,selected})}
+function recordHistory(){history.push(snapshot());if(history.length>60)history.shift();future=[];updateHistoryButtons()}
+function restoreSnapshot(raw){const d=JSON.parse(raw);features=d.features;points=d.points;selected=d.selected;renderList();draw();updateHistoryButtons()}
+function updateHistoryButtons(){document.getElementById('undoAction').disabled=!history.length;document.getElementById('redoAction').disabled=!future.length}
+document.getElementById('undoAction').onclick=()=>{if(!history.length)return;future.push(snapshot());restoreSnapshot(history.pop());setStatus('Undo applied.')};
+document.getElementById('redoAction').onclick=()=>{if(!future.length)return;history.push(snapshot());restoreSnapshot(future.pop());setStatus('Redo applied.')};
+document.getElementById('vertexToggle').onclick=()=>{vertexMode=!vertexMode;document.getElementById('vertexToggle').textContent='Edit vertices: '+(vertexMode?'On':'Off');setStatus(vertexMode?'Vertex editing: select a polygon then drag a corner.':'Vertex editing off.')};
+document.getElementById('snapToggle').onclick=()=>{snapEnabled=!snapEnabled;document.getElementById('snapToggle').textContent='Snap: '+(snapEnabled?'On':'Off')};
+function resizeCanvas(){if(!img){canvas.width=900;canvas.height=600;draw();applyZoom();return}canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;draw();applyZoom()}
+function applyZoom(){const avail=Math.max(240,wrap.clientWidth-4);baseDisplayWidth=img?Math.min(img.naturalWidth,avail):avail;canvas.style.width=(baseDisplayWidth*zoom)+'px';document.getElementById('zoomSlider').value=zoom;}
+document.getElementById('zoomSlider').oninput=e=>{zoom=+e.target.value;applyZoom()};
+document.getElementById('zoomIn').onclick=()=>{zoom=Math.min(4,+(zoom+.2).toFixed(2));applyZoom()};
+document.getElementById('zoomOut').onclick=()=>{zoom=Math.max(1,+(zoom-.2).toFixed(2));applyZoom()};
+document.getElementById('resetZoom').onclick=()=>{zoom=1;panMode=false;document.getElementById('panToggle').textContent='Pan mode: Off';applyZoom();wrap.scrollTo({left:0,top:0});canvas.style.cursor='crosshair'};
+document.getElementById('panToggle').onclick=()=>{panMode=!panMode;document.getElementById('panToggle').textContent='Pan mode: '+(panMode?'On':'Off');canvas.style.cursor=panMode?'grab':'crosshair';setStatus(panMode?'Pan mode: drag the photo to move around.':'Drawing mode: tap to place polygon points.')};
+window.addEventListener('resize',()=>{if(zoom===1)applyZoom()});
+document.getElementById('photoInput').onchange=e=>{pendingPhoto=e.target.files[0]||null;if(pendingPhoto)setStatus('Photo selected: '+pendingPhoto.name+' ('+Math.round(pendingPhoto.size/1024)+' KB). Press Refresh / Load Photo into Viewer.');};
+document.getElementById('applyPhotoBtn').onclick=()=>{if(pendingPhoto){const file=pendingPhoto;setStatus('Loading photo into viewer…');const reader=new FileReader();reader.onload=()=>{const newImg=new Image();newImg.onload=()=>{img=newImg;resizeCanvas();setStatus('Photo loaded successfully ('+img.naturalWidth+' × '+img.naturalHeight+'). Select a tool and draw polygons.');};newImg.onerror=()=>setStatus('The file was read, but the image could not be decoded. Try JPG or PNG.');newImg.src=reader.result;};reader.onerror=()=>setStatus('Could not read the selected photo. Try selecting it again.');reader.readAsDataURL(file);pendingPhoto=null;}else if(img){draw();setStatus('Viewer refreshed with the current photo.');}else{setStatus('No photo selected. Choose a photo first.');}};
+function categoryVisible(cat){return document.getElementById('show'+cat[0].toUpperCase()+cat.slice(1)).checked}
+function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);if(img)ctx.drawImage(img,0,0,canvas.width,canvas.height);else{ctx.fillStyle='#334b5b';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='white';ctx.font='22px system-ui';ctx.textAlign='center';ctx.fillText('Upload a lake photograph to map it',canvas.width/2,canvas.height/2)}
+if(document.getElementById('showOverlay').checked){features.forEach(f=>{if(!categoryVisible(f.category))return;drawFeature(f)});}
+if(vertexMode&&selected){const sf=features.find(f=>f.id===selected);if(sf){sf.polygon.forEach(p=>{ctx.beginPath();ctx.arc(p[0],p[1],Math.max(9,canvas.width/100),0,Math.PI*2);ctx.fillStyle='#ffdf33';ctx.strokeStyle='#111';ctx.lineWidth=Math.max(2,canvas.width/500);ctx.fill();ctx.stroke()})}}
+if(points.length){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(3,canvas.width/500);ctx.stroke();points.forEach(p=>{ctx.beginPath();ctx.arc(p[0],p[1],Math.max(5,canvas.width/150),0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill()});}
+}
+function drawFeature(f){ctx.beginPath();f.polygon.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();let col=colors[f.category]||'#fff';
+if(f.category==='depth'&&document.getElementById('depthColour')?.checked){const ft=(f.depth_cm||0)/30.48;col=ft<2?'#63c56b':ft<4?'#40c7b7':ft<8?'#2878d6':ft<15?'#2045a5':'#14245c';}
+ctx.fillStyle=col+'55';ctx.strokeStyle=selected===f.id?'#fff':col;ctx.lineWidth=selected===f.id?Math.max(4,canvas.width/300):Math.max(2,canvas.width/500);ctx.fill();ctx.stroke();
+if(document.getElementById('showLabels').checked){const c=centroid(f.polygon);ctx.font=`bold ${Math.max(14,canvas.width/65)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=3;const txt=f.label||f.subtype+(f.category==='depth'?` ${(f.depth_cm/30.48).toFixed(2)}ft`:'' );ctx.strokeText(txt,c[0],c[1]);ctx.fillText(txt,c[0],c[1]);}}
+function centroid(poly){return poly.reduce((a,p)=>[a[0]+p[0]/poly.length,a[1]+p[1]/poly.length],[0,0])}
+function canvasPoint(e){const r=canvas.getBoundingClientRect();return clampPoint([(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height])}
+function clampPoint(p){return [Math.max(0,Math.min(canvas.width,p[0])),Math.max(0,Math.min(canvas.height,p[1]))]}
+function clampFeatureVertices(){features.forEach(f=>f.polygon=f.polygon.map(clampPoint));}
+function nearestVertex(point,poly){let best=-1,dist=Infinity;poly.forEach((v,i)=>{const d=Math.hypot(v[0]-point[0],v[1]-point[1]);if(d<dist){dist=d;best=i}});return dist<Math.max(18,canvas.width/90)?best:-1}
+function snapPoint(point,ownFeature,ownIndex){
+ if(!snapEnabled)return point;
+ // Keep the snapping target roughly 30 screen pixels wide, independent of zoom.
+ const displayScale=(baseDisplayWidth*zoom)/canvas.width;
+ const radius=30/Math.max(.01,displayScale);let best=null,bestDist=radius;
+ features.forEach(f=>{if(f.id===ownFeature)return;
+  f.polygon.forEach(v=>{const d=Math.hypot(v[0]-point[0],v[1]-point[1]);if(d<bestDist){bestDist=d;best=[v[0],v[1]]}});
+  // Also snap to the nearest point on an existing polygon edge.
+  for(let i=0;i<f.polygon.length;i++){const a=f.polygon[i],b=f.polygon[(i+1)%f.polygon.length];
+   const dx=b[0]-a[0],dy=b[1]-a[1],len2=dx*dx+dy*dy;if(!len2)continue;
+   const t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/len2));
+   const q=[a[0]+t*dx,a[1]+t*dy],d=Math.hypot(q[0]-point[0],q[1]-point[1]);
+   if(d<bestDist){bestDist=d;best=q}
+  }
+ });
+ if(best){setStatus('Snapped to nearby boundary.');return best;}return point;
+}
+canvas.addEventListener('pointerdown',e=>{if(!img){setStatus('Upload a photo first.');e.preventDefault();return}if(panMode){panStart={x:e.clientX,y:e.clientY,left:wrap.scrollLeft,top:wrap.scrollTop};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';e.preventDefault();return}const p=canvasPoint(e);if(tool==='depth'&&!isInsideMappedWater(p)){setStatus('Depth mapping is restricted to mapped Water polygons. Map the water boundary first.');e.preventDefault();return}if(vertexMode{let sf=features.find(f=>f.id===selected);if(sf){const vi=nearestVertex(p,sf.polygon);if(vi>=0){recordHistory();vertexDrag={feature:sf,index:vi};canvas.setPointerCapture(e.pointerId);e.preventDefault();setStatus('Dragging vertex. Release to finish.');return}}const hit=features.slice().reverse().find(f=>pointInPoly(p,f.polygon));if(hit){selected=hit.id;renderList();draw();setStatus('Polygon selected. Yellow corners should now be visible; drag a corner to edit.');}else setStatus('Tap inside a polygon to select it, then drag a yellow corner.');e.preventDefault();return}if(tool==='erase'){const f=features.slice().reverse().find(x=>pointInPoly(p,x.polygon));if(f){recordHistory();features=features.filter(x=>x.id!==f.id);selected=null;renderList();draw();setStatus('Feature erased.')}else setStatus('No mapped feature at that point.');e.preventDefault();return}recordHistory();const snapped=clampPoint(snapPoint(p,null,-1));points.push(snapped);draw();setStatus(`Point ${points.length} placed. Tap again to add another; use Finish polygon when you have at least 3.`);e.preventDefault();});
+canvas.addEventListener('pointermove',e=>{if(panStart){wrap.scrollLeft=panStart.left-(e.clientX-panStart.x);wrap.scrollTop=panStart.top-(e.clientY-panStart.y);return}if(vertexDrag){let p=canvasPoint(e);p=snapPoint(p,vertexDrag.feature.id,vertexDrag.index);vertexDrag.feature.polygon[vertexDrag.index]=clampPoint(p);draw()}});
+canvas.addEventListener('pointerup',e=>{if(panStart){panStart=null;canvas.style.cursor='grab'}if(vertexDrag){vertexDrag=null;renderList();draw();setStatus('Vertex moved.')}});
+canvas.addEventListener('pointercancel',()=>{panStart=null;vertexDrag=null;canvas.style.cursor=panMode?'grab':'crosshair'});
+function pointInPoly(point,poly){let x=point[0],y=point[1],inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){let xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];let intersect=((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi+1e-12)+xi);if(intersect)inside=!inside}return inside}
+function segCross(a,b,c,d){const orient=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);return orient(a,b,c)*orient(a,b,d)<0&&orient(c,d,a)*orient(c,d,b)<0}
+function polygonsOverlap(a,b){for(let i=0;i<a.length;i++){const a1=a[i],a2=a[(i+1)%a.length];for(let j=0;j<b.length;j++){if(segCross(a1,a2,b[j],b[(j+1)%b.length]))return true}}return pointInPoly(a[0],b)||pointInPoly(b[0],a)}
+function isInsideMappedWater(p){const waters=features.filter(f=>f.category==='surface'&&f.subtype.toLowerCase().includes('water'));return waters.some(f=>pointInPoly(p,f.polygon))}\nfunction depthOverlapWarning(f){const others=features.filter(x=>x.category==='depth'&&x.id!==f.id);const hit=others.filter(x=>polygonsOverlap(f.polygon,x.polygon));return hit.length?`${hit.length} depth-zone overlap(s) detected; shared edges are allowed, but overlapping areas need checking.`:''}
+document.getElementById('finishPoly').onclick=()=>{if(tool==='depth'&&points.some(p=>!isInsideMappedWater(p))){setStatus('Depth polygon blocked: every vertex must be inside mapped Water.');return}if(points.length<3){setStatus('A polygon needs at least 3 points.');return}recordHistory();const f={id:'feature_'+Date.now(),category:tool,subtype:subtype.value,polygon:points.map(p=>p.slice()),intensity:+document.getElementById('intensity').value,depth_cm:+document.getElementById('depth').value*30.48,depth_max_cm:+document.getElementById('depthMax').value*30.48||null,weed_height_ft:tool==='weed'?Math.max(0,+document.getElementById('weedHeight').value||0):null,label:document.getElementById('featureLabel').value.trim()};features.push(f);points=[];selected=f.id;document.getElementById('featureLabel').value='';renderList();draw();const conflict=f.category==='depth'?depthOverlapWarning(f):'';setStatus('Polygon saved: '+f.subtype+(conflict?' · WARNING: '+conflict:''))};
+document.getElementById('undoPoint').onclick=()=>{if(points.length){recordHistory();points.pop();draw();setStatus('Last drawing point removed.')}};
+document.getElementById('cancelDrawing').onclick=()=>{points=[];draw();setStatus('Current polygon drawing cancelled.');};
+function renderList(){const el=document.getElementById('featureList');if(!features.length){el.textContent='No features yet.';return}el.innerHTML='';features.forEach(f=>{const b=document.createElement('button');b.textContent=`${f.category.toUpperCase()} · ${f.label||f.subtype}${f.category==='depth'?' · '+(f.depth_cm/30.48).toFixed(2)+'ft':''}`;b.className=f.id===selected?'selected':'';b.onclick=()=>{selected=f.id;renderList();draw()};el.appendChild(b)})}
+document.getElementById('deleteSelected').onclick=()=>{if(selected){recordHistory();features=features.filter(f=>f.id!==selected);selected=null;renderList();draw();setStatus('Selected feature deleted.')}};
+document.getElementById('clearAll').onclick=()=>{if(confirm('Remove all mapped features?')){recordHistory();features=[];points=[];selected=null;renderList();draw()}};
+['showSurface','showCanopy','showDepth','showBottom','showWeed','showHabitat','showObstacle','showLabels','showOverlay'].forEach(id=>document.getElementById(id).onchange=draw);
+document.getElementById('depthColour').onchange=draw;
+document.getElementById('addPeg').onclick=()=>{const name=document.getElementById('pegName').value.trim()||('Peg '+(pegs.length+1));const peg={id:'peg_'+Date.now(),name,x:+document.getElementById('pegX').value||0,y:+document.getElementById('pegY').value||0,fishing_direction_degrees:+document.getElementById('pegDirection').value||0,max_cast_distance_ft:+document.getElementById('pegCast').value||0};const existing=pegs.findIndex(p=>p.name.toLowerCase()===name.toLowerCase());if(existing>=0){peg.id=pegs[existing].id;pegs[existing]=peg}else pegs.push(peg);renderPegs();setStatus('Peg saved: '+name)};
+function renderPegs(){const el=document.getElementById('pegList');if(!pegs.length){el.textContent='No pegs saved.';return}el.innerHTML='';pegs.forEach(p=>{const b=document.createElement('button');b.textContent=`${p.name} · X ${p.x}, Y ${p.y} · ${p.fishing_direction_degrees}° · ${p.max_cast_distance_ft}ft`;el.appendChild(b)})}
+function exportData(){return{format_version:2,gradient:{transition_width_ft:+document.getElementById('gradientWidth').value||0,mode:'zone-based-colour-preview'},pegs:pegs,venue_name:document.getElementById('venueName').value,image_width:canvas.width,image_height:canvas.height,features:features.map(f=>({id:f.id,category:f.category,subtype:f.subtype,polygon:f.polygon,intensity:f.intensity,depth_cm:f.depth_cm,depth_max_cm:f.depth_max_cm,weed_height_ft:f.category==='weed'?f.weed_height_ft:null,label:f.label})),fishStocks:fishStocks.data}}
+document.getElementById('exportBtn').onclick=()=>{clampFeatureVertices();if(features.some(f=>f.polygon.some(p=>p[0]<0||p[1]<0||p[0]>canvas.width||p[1]>canvas.height))){setStatus('Export blocked: a vertex is outside the photo boundaries.');return}if(!fishStocks.finishEditing())return;const blob=new Blob([JSON.stringify(exportData(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(document.getElementById('venueName').value||'venue').replace(/[^a-z0-9]+/gi,'_').toLowerCase()+'.json';a.click();URL.revokeObjectURL(a.href);setStatus('Venue data exported as JSON.')};
+function saveProject(){
+  if(!fishStocks.finishEditing())return;
+  const data=exportData();
+  if(img){
+    const background=document.createElement('canvas');
+    background.width=canvas.width;
+    background.height=canvas.height;
+    background.getContext('2d').drawImage(img,0,0);
+    data.background_image=background.toDataURL('image/jpeg',.85);
+  }
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download='venue_project.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+document.getElementById('saveBtn').onclick=saveProject;
+function applyProject(data, background){
+  if(!fishStocks.finishEditing()){
+    setStatus('Project not loaded. Finish editing the fish stock record first.');
+    return;
+  }
+  fishStocks.load(data.fishStocks);
+  features=data.features||[];pegs=data.pegs||[];renderPegs();
+  points=[];
+  selected=null;
+  pendingPhoto=null;
+  document.getElementById('photoInput').value='';
+  document.getElementById('venueName').value=data.venue_name||'My fishing peg';
+  if(background){
+    img=background;
+    resizeCanvas();
+  }else{
+    if(!img && Number.isSafeInteger(data.image_width) && data.image_width>0 && Number.isSafeInteger(data.image_height) && data.image_height>0){
+      canvas.width=data.image_width;
+      canvas.height=data.image_height;
+    }
+    draw();
+  }
+  renderList();
+  setStatus(background?'Project loaded.':'Project loaded (no background image included).');
+}
+document.getElementById('loadBtn').onclick=()=>{
+  if(!fishStocks.finishEditing())return;
+  const input=document.createElement('input');
+  input.type='file';
+  input.accept='.json,application/json';
+  input.onchange=()=>{
+    const file=input.files[0];
+    if(!file)return;
+    setStatus('Loading project…');
+    const reader=new FileReader();
+    const loadError=()=>{
+      setStatus('Could not load project JSON.');
+      alert('Could not load project JSON.');
+    };
+    reader.onerror=loadError;
+    reader.onload=()=>{
+      try{
+        const data=JSON.parse(reader.result);
+        if(!data || typeof data!=='object' || Array.isArray(data) || (data.features!=null && !Array.isArray(data.features)))throw new Error('Invalid project');
+        if(data.background_image){
+          const background=new Image();
+          background.onload=()=>{
+            try{applyProject(data,background)}catch{loadError()}
+          };
+          background.onerror=loadError;
+          background.src=data.background_image;
+        }else{
+          applyProject(data);
+        }
+      }catch{loadError()}
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+};
+draw();applyZoom();
+</script></body></html>
