@@ -1,16 +1,18 @@
-# Fishing Venue Mapper — Integrated Next Build
+# Fishing Venue Mapper — V4.1 Peg Workspace Build
 
-This build extends the preserved GitHub Starter baseline with:
-- Depth-zone vertex placement restricted to mapped surface polygons whose subtype includes `Water`.
-- A depth colour preview based on mapped zone depth.
-- A stored transition-width parameter (ft) for future interpolation work.
-- Multiple venue peg records (name, image coordinates, direction, casting range).
-- JSON export format version 2 including gradient settings and pegs.
+## Corrected venue model
+A venue is the container. Each peg is an independent mapping workspace with its own photograph, mapped features, fish-stock data, and depth-visualisation settings. Peg maps are not coordinates on a shared image.
 
-## Limitations in this build
-- Water-boundary checks currently validate depth polygon vertices, not full polygon clipping; polygon edges can still cross outside the water polygon.
-- Depth colours are zone-based, not a continuous calculated gradient surface yet.
-- Pegs are basic location/direction/casting records; sectors, access restrictions and local peg-specific feature overrides are not implemented.
-- This is an incremental build and needs browser regression testing before production use.
+## Use
+- Open `index.html` in a browser or publish the repository root with GitHub Pages.
+- Enter a venue name.
+- Peg 1 starts the workspace. Upload the photograph for that peg.
+- Use **Add peg** to create additional independent peg workspaces. Switch using the peg selector.
+- Switching pegs saves the current peg's data in memory; export/save the venue JSON to preserve the full package.
+- **Export venue JSON** exports the venue with all peg images and data embedded.
 
-Open `index.html` locally or deploy the folder to GitHub Pages/Netlify.
+## Package
+Each peg includes a separate image reference/data, image dimensions, feature polygons, fish-stock records and gradient settings. Peg-local polygons are relative to that peg's photograph.
+
+## Limitations
+This is a development build. Polygon clipping to water boundaries and true continuous depth interpolation remain incomplete. Legacy single-peg JSON files are not automatically converted by this build. Large photographs can make JSON exports large.
