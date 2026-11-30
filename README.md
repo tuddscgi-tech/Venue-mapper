@@ -1,12 +1,11 @@
-# Fishing Venue Mapper
+# Fishing Venue Mapper — Depth-Free Build
 
-This build is based on the restored working peg-management baseline, with the venue/peg workspace relocation retained.
+This is the complete GitHub Pages project folder.
 
-## Venue export
-- **Export venue ZIP** creates a portable ZIP containing `venue.json` and separate JPEG files in `images/`.
-- The ZIP reduces the overhead caused by embedding JPEGs as base64 inside JSON (the JPEGs themselves are not recompressed).
-- **Load project** accepts this build's ZIP package or legacy JSON venue exports.
-- ZIP entries use the uncompressed ZIP storage method for broad compatibility and a lightweight built-in ZIP implementation.
-- Save project remains a standalone JSON backup.
+## Publish on GitHub Pages
+1. Extract this ZIP.
+2. Upload **all files inside `FishingVenueMapper_NextBuild`** to the root of your GitHub repository (including `index.html`, `fish-stocks.js`, `fish-stocks.css`, `manifest.json`, `sw.js`, and both icons).
+3. Commit the changes.
+4. In GitHub, open Settings → Pages and set the deployment source to your main branch and root (`/`).
 
-No peg management, drawing, or mapping behaviour was intentionally changed in this update.
+The depth-mapping component has been removed from this build. Other mapping tools and peg-management features are intended to remain.
