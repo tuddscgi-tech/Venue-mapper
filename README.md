@@ -1,23 +1,18 @@
-# Fishing Venue Mapper — V4.3
+# Fishing Venue Mapper — V4.1 Peg Workspace Build
 
-## Changes in V4.3
-- Fish stocks are venue-level data shared by every peg, not peg-local data.
-- Legacy V4.2 exports with peg-local stock records are migrated on import (the first populated legacy stock record is preserved).
-- Depth vertices may snap onto the water boundary; points on the water boundary are accepted as valid.
-- Depth point validation now occurs after snapping, so a near-edge tap can snap to the water boundary before validation.
-- Fish Stocks panel is placed near the venue and peg workspace at the top of the sidebar.
-- ZIP exports retain separate peg images and store fish stocks at venue level in `venue.json`.
+## Corrected venue model
+A venue is the container. Each peg is an independent mapping workspace with its own photograph, mapped features, fish-stock data, and depth-visualisation settings. Peg maps are not coordinates on a shared image.
 
 ## Use
 - Open `index.html` in a browser or publish the repository root with GitHub Pages.
-- Enter a venue name and add the individual peg photographs.
-- Each peg has its own photo and independent surface, depth, bottom, weed, canopy, habitat and obstacle map.
-- Fish stocks and stocking history belong to the venue and are shared across pegs.
-- Export the venue ZIP to preserve the data and photographs together.
+- Enter a venue name.
+- Peg 1 starts the workspace. Upload the photograph for that peg.
+- Use **Add peg** to create additional independent peg workspaces. Switch using the peg selector.
+- Switching pegs saves the current peg's data in memory; export/save the venue JSON to preserve the full package.
+- **Export venue JSON** exports the venue with all peg images and data embedded.
 
-## ZIP package
-`venue.json` stores venue metadata, venue fish stocks and peg spatial data. Photos are stored separately in `images/` and referenced from the JSON.
+## Package
+Each peg includes a separate image reference/data, image dimensions, feature polygons, fish-stock records and gradient settings. Peg-local polygons are relative to that peg's photograph.
 
 ## Limitations
-- Continuous depth interpolation/gradient is not implemented; the existing depth-zone colour preview remains.
-- This is a development build. The depth-boundary snapping fix needs browser testing on mobile and desktop.
+This is a development build. Polygon clipping to water boundaries and true continuous depth interpolation remain incomplete. Legacy single-peg JSON files are not automatically converted by this build. Large photographs can make JSON exports large.
