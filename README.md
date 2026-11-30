@@ -1,18 +1,12 @@
-# Fishing Venue Mapper — V4.1 Peg Workspace Build
+# Fishing Venue Mapper
 
-## Corrected venue model
-A venue is the container. Each peg is an independent mapping workspace with its own photograph, mapped features, fish-stock data, and depth-visualisation settings. Peg maps are not coordinates on a shared image.
+This build is based on the restored working peg-management baseline, with the venue/peg workspace relocation retained.
 
-## Use
-- Open `index.html` in a browser or publish the repository root with GitHub Pages.
-- Enter a venue name.
-- Peg 1 starts the workspace. Upload the photograph for that peg.
-- Use **Add peg** to create additional independent peg workspaces. Switch using the peg selector.
-- Switching pegs saves the current peg's data in memory; export/save the venue JSON to preserve the full package.
-- **Export venue JSON** exports the venue with all peg images and data embedded.
+## Venue export
+- **Export venue ZIP** creates a portable ZIP containing `venue.json` and separate JPEG files in `images/`.
+- The ZIP reduces the overhead caused by embedding JPEGs as base64 inside JSON (the JPEGs themselves are not recompressed).
+- **Load project** accepts this build's ZIP package or legacy JSON venue exports.
+- ZIP entries use the uncompressed ZIP storage method for broad compatibility and a lightweight built-in ZIP implementation.
+- Save project remains a standalone JSON backup.
 
-## Package
-Each peg includes a separate image reference/data, image dimensions, feature polygons, fish-stock records and gradient settings. Peg-local polygons are relative to that peg's photograph.
-
-## Limitations
-This is a development build. Polygon clipping to water boundaries and true continuous depth interpolation remain incomplete. Legacy single-peg JSON files are not automatically converted by this build. Large photographs can make JSON exports large.
+No peg management, drawing, or mapping behaviour was intentionally changed in this update.
